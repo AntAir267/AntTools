@@ -10,7 +10,7 @@ Unlicense (see LICENSE).
 AntTools sits at `third_party/anttools`, a submodule checked out at a release tag:
 
     git submodule add https://github.com/AntAir267/AntTools.git third_party/anttools
-    git -C third_party/anttools checkout v0.3.2
+    git -C third_party/anttools checkout v0.4.0
     git add .gitmodules third_party/anttools
 
 and two lines in the toolkit's `.t7-needs` let the cross-check cover it:
@@ -107,7 +107,30 @@ linking libvulkan, SDL's loader or the toolkit's own pointers (`AntVk.gipa`) all
                if (ant_vk_present(ok ? i : UINT32_MAX)) remake what depends on the swapchain;
     ...end:    ant_vk_cache_close(pc, 1); ant_vk_shutdown();
 
+## util/: PNG, WAV, logging, paths
+
+One header, `util/ant_util.h`, and four files; add the ones you use (`ant_png.c` and `ant_wav.c`
+also need `ant_path.c`):
+- `ant_path.c` finds the user, cache and config folders: an env override
+  (`<PREFIX>_USER_DIR`), portable mode (`portable.txt` or `data/` beside the program or
+  AppImage), XDG on Linux, `%APPDATA%`/`%LOCALAPPDATA%` on Windows, and `~/Library` on macOS. No
+  `HOME` means no folder, rather than `/.local`. It also does mkdir -p, path joining, a
+  case-insensitive lookup of game files (an exact match first, the same answer on every host) and
+  atomic writes (a temporary file, fsync, rename).
+- `ant_log.c` logs with `ANT_LOG(cat, ...)` against the toolkit's own category bits, and
+  `ANT_LOG_ONCE`. It writes a log file plus stderr, stamped with seconds (from the toolkit's
+  virtual clock in tests) and a thread number. Repeated lines are collapsed into one count.
+  `ant_log_parse("api,file")` reads a category list, and `ant_env(prefix, name)` reads
+  `<PREFIX>_<NAME>` variables.
+- `ant_png.c` writes RGBA, BGRA, RGB, BGR or grey from any row stride, keeps alpha if asked, and
+  writes atomically. With no library it writes stored blocks; built with `-DANT_PNG_ZLIB -lz` it
+  deflates. The bytes depend only on the pixels.
+- `ant_wav.c` records 16-bit PCM at any rate and channel count, from s16 or float. The header is
+  rewritten every second, so a killed run still plays. It has a duration cap and the 4 GB limit,
+  is thread-safe, and has a watchdog-safe `ant_wav_close_nowait`.
+
 ## Tests
 
     make -C tests        (C tests with address/UB sanitizers, SDL3 if found; the Python tests)
     make -C tests vk     (needs a GPU)
+    make -C tests util   (included in the first; its PNGs are read back by check_png.py)

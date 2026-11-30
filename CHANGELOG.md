@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.4.0 (2026-11-30)
+
+- `util/`: the small helpers every toolkit wrote its own way, written fresh from a survey of all
+  four toolkits (standard formats; no other project's code or notice).
+  - `ant_path.c`: user/cache/config folders, merging AntBox's rules (XDG, Windows, macOS,
+    portable mode, an env override) with a HOME check; mkdir -p, joining, `ant_find_ci` (the
+    case-insensitive lookup of AntiStatic and AntBox, with AntBox's exact-match preference),
+    `ant_write_atomic`.
+  - `ant_log.c`: AntiStatic's category mask, stamp and logfile rule; AntStation's
+    repeated-line collapse; `ANT_LOG_ONCE`; env helpers.
+  - `ant_png.c`: one writer for the toolkits' eight copies; stored or zlib; atomic.
+  - `ant_wav.c`: one recorder for the five copies; AntBox's cap, channels and nowait close,
+    AntiStatic's float input and lock.
+- `tests/util_test.c` and `check_png.py`: paths, folders, logging (exact log text), PNG (read back
+  with Python's zlib, both builds), WAV (header, float clamp, two writer threads, the cap).
+
 ## v0.3.2 (2026-11-30)
 
 - AntTools is public (https://github.com/AntAir267/AntTools), so a toolkit's public copy can
