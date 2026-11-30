@@ -1,0 +1,194 @@
+"""Tests for publish/: python3 -m unittest discover tests  (or python3 tests/test_publish.py)
+
+Private words are built with escapes so this file passes the audit itself.
+"""
+import os, shutil, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'publish'))
+import audit, profiles
+
+NAME = 'A\x6et'
+HOME = '/home/someone'           # made up (audit: example)
+GMAIL = 'some.one@gmail.com'     # made up: any personal webmail address fails (audit: example)
+
+
+def probs(name, data, profile='plain'):
+    return audit.check(name, data if isinstance(data, bytes) else data.encode(), profiles.get(profile))[0]
+
+
+class Check(unittest.TestCase):
+    def test_clean(self):
+        self.assertEqual(probs('src/a.c', 'int main(void) { return 0; } /* AntiStatic, AntAir267, ant */'), [])
+
+    def test_private_names(self):
+        for text in ('see %s/x' % HOME, 'ask %s' % NAME, "%s's rule" % NAME, 'mail ' + GMAIL,
+                     '~/Dev' + 'Work/x', 'repo foo-' + 'internal', 'built on the T' + '7',
+                     'tested on the Win' + ' Max', 'HX 3' + '70 here', 'xr' + 'evive sandbox',
+                     'Antr' + 'ecomp launcher', '~/G' + 'ames/x', 'ghp_' + 'a' * 36):
+            self.assertTrue(probs('doc.md', text), text)
+
+    def test_allowed_lookalikes(self):
+        for text in ('example: /home/deck/G' + 'ames/x.AppImage', '/home/user/file', 'PageUp/PageDown/Home/End',
+                     'MIPS register T' + '7 = 15', 'static int key_x, key_y;'):
+            self.assertEqual(probs('a.c', text, 'ant2ds'), [], text)
+
+    def test_example_marker(self):
+        self.assertTrue(probs('t.c', '"/ho' + 'me/untouched"'))
+        self.assertEqual(probs('t.c', '"/ho' + 'me/untouched" /* audit: example */'), [])
+        self.assertEqual(probs('t.c', '"%s" /* audit: example */' % GMAIL), [])   # someone else's: passes
+
+    def test_audit_pattern_lines(self):
+        kw = 'k' + 'irk'
+        src = ('"""Checks for:\n  key words   %s, amctrl\n"""\n'
+               'KEY_WORDS = re.compile(rb"\\b%s|D' 'evWork|A' 'nt")\n'
+               'if "%s" in name.lower(): pass\n' % (kw, kw, kw))
+        self.assertEqual(probs('tools/audit_public.py', src, 'antstation'), [])
+        # the same outside a string, or in another file: caught
+        self.assertTrue(probs('tools/audit_public.py', src + '%s_decrypt(x)\n' % kw, 'antstation'))
+        self.assertTrue(probs('tools/audit_public.py', src + '# by A' + 'nt\n', 'antstation'))
+        self.assertTrue(probs('tools/other.py', src, 'antstation'))
+        # secrets and key-shaped values: caught even inside strings
+        key = '{' + ','.join(['0x11'] * 16) + '}'
+        self.assertTrue(probs('tools/audit_public.py', src + 'K = "%s"\n' % key, 'antstation'))
+        self.assertTrue(probs('tools/audit_public.py', src + 'T = "gh' 'p_%s"\n' % ('a' * 36), 'antstation'))
+
+    def test_mail(self):
+        other = 'jane.doe@gmail.com'    # audit: example
+        self.assertTrue(probs('src/a.c', '/* ask %s */' % other))
+        self.assertEqual(probs('src/a.c', '/* Copyright 2019 Jane Doe <%s> */' % other), [])
+        self.assertEqual(probs('third_party/x/a.h', '/* %s */' % other), [])
+        self.assertEqual(probs('NOTICE', 'Jane Doe %s' % other), [])
+        # the maintainer's own address fails even in a notice (known by its hash; a made-up one here)
+        import hashlib
+        own = 'maint.ainer@gmail.com'   # audit: example
+        audit.OWN_MAIL_SHA256.add(hashlib.sha256(own.encode()).hexdigest())
+        try:
+            self.assertTrue(probs('src/a.c', '/* Copyright 2026 <%s> */' % own))
+            self.assertTrue(probs('third_party/x/a.h', '/* %s */' % own.upper()))
+            self.assertTrue(probs('t.c', '"%s" /* audit: example */' % own))   # never passed
+        finally:
+            audit.OWN_MAIL_SHA256.discard(hashlib.sha256(own.encode()).hexdigest())
+
+    def test_third_party_exempt_from_names(self):
+        self.assertEqual(probs('third_party/x/a.c', 'by the T' + '7 team'), [])
+        self.assertTrue(probs('src/a.c', 'by the T' + '7 team'))
+
+    def test_setup_ok(self):
+        text = 'built on Tak' + 'edawn'
+        self.assertTrue(probs('README.md', text, 'antstation'))
+        self.assertEqual(probs('README.md', text, 'antbox'), [])
+
+    def test_programs(self):
+        self.assertTrue(probs('x.txt', b'MZ\x90\0' + b'\0' * 64, 'antistatic'))
+        self.assertTrue(probs('x.txt', b'\x7fELF' + b'\0' * 64, 'antstation'))
+        self.assertTrue(probs('x.dat', b'hello', 'antstation'))
+        iso = b'\0' * 0x8001 + b'CD001'
+        for p in profiles.PROFILES:
+            self.assertTrue(probs('disc.raw', iso, p), p)
+
+    def test_generated(self):
+        self.assertTrue(probs('gen/a.c', b"/* Generated from the user's game files */\n", 'antistatic'))
+        self.assertTrue(probs('gen/a.c', b'/* generated by tools/recomp.py */\n', 'ant2ds'))
+        many = b''.join(b'void f_%08x(void) {}\n' % i for i in range(201))
+        self.assertTrue(probs('a.c', many, 'antstation'))
+        self.assertEqual(probs('a.c', b'/* audit: not generated */\n' + many, 'antstation'), [])
+        self.assertTrue(probs('src/recomp_0001.c', b'', 'antbox'))
+        banner = b'/* Auto-generated by tools/recomp */\n'
+        self.assertEqual(probs('a.c', banner, 'antbox'), [])
+        self.assertTrue(probs('a.c', banner + b'MEM32(0)', 'antbox'))
+        # the generator's own source names its marker: only C files are checked
+        self.assertEqual(probs('tools/recomp.py', b"w('/* Generated from the user's game files */')", 'antistatic'), [])
+
+    def test_keys(self):
+        key = '{' + ','.join(['0x11'] * 16) + '}'
+        self.assertTrue(probs('a.c', 'u8 k[] = %s;' % key, 'antstation'))
+        self.assertEqual(probs('a.c', 'u8 k[] = %s; /* audit: not a key */' % key, 'antstation'), [])
+        self.assertTrue(probs('a.c', 'load b' + 'oot9.bin', 'ant2ds'))
+        self.assertEqual(probs('a.c', 'u8 k[] = %s;' % key, 'antistatic'), [])
+
+    def test_private_files(self):
+        for p, prof in (('CLAUDE.md', 'plain'), ('.t7-needs', 'plain'), ('tools/t7-build.sh', 'plain'),
+                        ('ANTBOX.md', 'antbox'), ('tests/games/x/a.c', 'antstation')):
+            self.assertTrue(probs(p, b'', prof), p)
+
+    def test_big(self):
+        self.assertTrue(probs('a.txt', b'x' * (9 << 20), 'antbox'))
+        self.assertEqual(probs('a.txt', b'x' * (9 << 20), 'antistatic'), [])
+
+
+def sh(*a, cwd):
+    return subprocess.run(a, cwd=cwd, capture_output=True, text=True)
+
+
+class Export(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.repo = os.path.join(self.tmp, 'repo')
+        os.makedirs(os.path.join(self.repo, 'src'))
+        os.makedirs(os.path.join(self.repo, 'tools'))
+        files = {'src/a.c': 'int x;\n', 'CLAUDE.md': 'private\n', 'tools/export.sh': 'x\n',
+                 'DESIGN.md': 'by %s\nkeep\nsee ~/Dev%s/foo\ntimed on the Win' ' Max\nin xr' 'evive\n' % (NAME, 'Work'), 'NOTES.md': 'ok\n'}
+        for p, t in files.items():
+            with open(os.path.join(self.repo, p), 'w') as fh:
+                fh.write(t)
+        for c in (('git', 'init', '-q'), ('git', 'add', '-A'),
+                  ('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x')):
+            sh(*c, cwd=self.repo)
+        self.out = os.path.join(self.tmp, 'pub')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_export(self, *extra):
+        return sh(sys.executable, os.path.join(ROOT, 'publish', 'export.py'), '--profile', 'plain',
+                  '--out', self.out, *extra, cwd=self.repo)
+
+    def test_fails_untouched(self):
+        r = self.run_export()   # DESIGN.md has the first name
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_export(self):
+        os.makedirs(os.path.join(self.out, '.git'))
+        with open(os.path.join(self.out, 'stale.txt'), 'w') as fh:
+            fh.write('old')
+        r = self.run_export('--exclude', 'tools/export.sh', '--scrub', 'DESIGN.md', '--no-history')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        got = sorted(os.listdir(self.out))
+        self.assertEqual(got, ['.git', 'DESIGN.md', 'NOTES.md', 'src'])
+        with open(os.path.join(self.out, 'DESIGN.md')) as fh:
+            self.assertEqual(fh.read(), 'by the maintainer\nkeep\n')
+
+
+class Submodule(unittest.TestCase):
+    """a toolkit's AntTools submodule: kept in its public copy only from the public repository"""
+    def link(self, url):
+        tmp = tempfile.mkdtemp()
+        try:
+            for c in (('git', 'init', '-q'),):
+                sh(*c, cwd=tmp)
+            with open(os.path.join(tmp, '.gitmodules'), 'w') as fh:
+                fh.write('[submodule "anttools"]\n\tpath = third_party/anttools\n\turl = %s\n' % url)
+            sha = 'ab' * 20
+            sh('git', 'update-index', '--add', '--cacheinfo', '160000,%s,third_party/anttools' % sha, cwd=tmp)
+            sh('git', 'add', '.gitmodules', cwd=tmp)
+            sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x', cwd=tmp)
+            sys.path.insert(0, os.path.join(ROOT, 'publish'))
+            import export
+            return export.anttools_link(tmp, 'HEAD', 'third_party/anttools'), sha
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_public_kept(self):
+        for url in ('https://github.com/AntAir267/AntTools.git', 'git@github.com:AntAir267/AntTools.git'):
+            got, sha = self.link(url)
+            self.assertEqual(got, sha, url)
+
+    def test_private_left_out(self):
+        got, _ = self.link('git@github.com:AntAir267/AntTools-int' 'ernal.git')
+        self.assertIsNone(got)
+
+
+if __name__ == '__main__':
+    unittest.main()
