@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.1 (2026-11-30)
+
+- vk/: `ant_vk_swapchain`'s first argument is a present choice: `ANT_VK_LOWEST_LATENCY` (0:
+  mailbox, else immediate, as before), `ANT_VK_FIFO` (1, as before) and the new
+  `ANT_VK_MAILBOX_ELSE_FIFO` (2: mailbox, else FIFO; never tears, never immediate), which
+  AntStation's PSP path used before it moved. Callers passing 0 or 1 are unchanged.
+
 ## v0.4.0 (2026-11-30)
 
 - `util/`: the small helpers every toolkit wrote its own way, written fresh from a survey of all

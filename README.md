@@ -10,7 +10,7 @@ Unlicense (see LICENSE).
 AntTools sits at `third_party/anttools`, a submodule checked out at a release tag:
 
     git submodule add https://github.com/AntAir267/AntTools.git third_party/anttools
-    git -C third_party/anttools checkout v0.4.0
+    git -C third_party/anttools checkout v0.4.1
     git add .gitmodules third_party/anttools
 
 and two lines in the toolkit's `.t7-needs` let the cross-check cover it:
@@ -101,7 +101,7 @@ linking libvulkan, SDL's loader or the toolkit's own pointers (`AntVk.gipa`) all
     AntVkDesc d = {.app_name = "MyPort", .window = win, .env_prefix = "MYPORT", .features = &f2,
                    .optional_ext = opt, .optional_ext_count = 1};
     AntVk vk;  if (!ant_vk_init(&d, &vk)) ...;
-    ant_vk_swapchain(vsync, 0, want_srgb);
+    ant_vk_swapchain(ANT_VK_MAILBOX_ELSE_FIFO, 0, want_srgb);   /* or ANT_VK_FIFO, ANT_VK_LOWEST_LATENCY */
     AntVkCache *pc = ant_vk_cache_open(vk.device, &vk.props, path, NULL);
     ...frame:  if (ant_vk_acquire(sem, &i)) { draw; submit signalling ant_vk_sc()->ready[i]; }
                if (ant_vk_present(ok ? i : UINT32_MAX)) remake what depends on the swapchain;

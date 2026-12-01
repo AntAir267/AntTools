@@ -87,10 +87,14 @@ typedef struct {
     unsigned generation;                 /* bumps each time it is made again */
 } AntVkSwapchain;
 
-/* vsync: FIFO; else mailbox, else immediate. usage: more image usage (COLOR_ATTACHMENT and
-   TRANSFER_DST always). want_srgb: sRGB views too (VK_KHR_swapchain_mutable_format, passed in
-   optional_ext). Made at the window's pixel size. */
-int ant_vk_swapchain(int vsync, VkImageUsageFlags usage, int want_srgb);
+/* present: how frames reach the screen (FIFO is always there, so every choice falls back to it)
+     ANT_VK_LOWEST_LATENCY (0)     mailbox, else immediate (may tear), else FIFO
+     ANT_VK_FIFO (1)               FIFO: vsync
+     ANT_VK_MAILBOX_ELSE_FIFO (2)  mailbox, else FIFO: never tears, low latency where it can
+   usage: more image usage (COLOR_ATTACHMENT and TRANSFER_DST always). want_srgb: sRGB views too
+   (VK_KHR_swapchain_mutable_format, passed in optional_ext). Made at the window's pixel size. */
+enum { ANT_VK_LOWEST_LATENCY, ANT_VK_FIFO, ANT_VK_MAILBOX_ELSE_FIFO };
+int ant_vk_swapchain(int present, VkImageUsageFlags usage, int want_srgb);
 const AntVkSwapchain *ant_vk_sc(void);
 /* the next image; signals `acquired` when it may be drawn. 0: no image this frame (none in
    250 ms, out of date, lost, minimised): don't draw to the screen, call ant_vk_present anyway

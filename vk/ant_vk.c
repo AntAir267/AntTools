@@ -390,9 +390,9 @@ static int make_swapchain(int w, int h)
     if (fGetPhysicalDeviceSurfacePresentModesKHR(V.phys, V.surface, &nm, modes) < 0)
         nm = 0;
     VkPresentModeKHR mode = VK_PRESENT_MODE_FIFO_KHR;
-    if (!sc_vsync) {
+    if (sc_vsync != ANT_VK_FIFO) {
         for (uint32_t i = 0; i < nm; i++) if (modes[i] == VK_PRESENT_MODE_MAILBOX_KHR) mode = modes[i];
-        if (mode == VK_PRESENT_MODE_FIFO_KHR)
+        if (mode == VK_PRESENT_MODE_FIFO_KHR && sc_vsync == ANT_VK_LOWEST_LATENCY)
             for (uint32_t i = 0; i < nm; i++) if (modes[i] == VK_PRESENT_MODE_IMMEDIATE_KHR) mode = modes[i];
     }
     VkExtent2D ext = caps.currentExtent;
@@ -476,11 +476,11 @@ static void window_px(int *w, int *h)
         SDL_GetWindowSizeInPixels(win, w, h);
 }
 
-int ant_vk_swapchain(int vsync, VkImageUsageFlags usage, int want_srgb)
+int ant_vk_swapchain(int present, VkImageUsageFlags usage, int want_srgb)
 {
     if (!V.surface)
         return 0;
-    sc_vsync = vsync, sc_usage = usage, sc_srgb = want_srgb;
+    sc_vsync = present, sc_usage = usage, sc_srgb = want_srgb;
     int w, h;
     window_px(&w, &h);
     return make_swapchain(w, h);

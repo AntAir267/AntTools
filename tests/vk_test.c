@@ -230,6 +230,15 @@ static void windowed(void)
         CHECK(s->generation != gen && s->width == (uint32_t)pw && s->height == (uint32_t)ph);
     }
     CHECK(shown >= 15);
+    /* the present modes: FIFO is FIFO; mailbox-else-FIFO never tears (no immediate) */
+    CHECK(ant_vk_swapchain(ANT_VK_FIFO, 0, 0) && s->mode == VK_PRESENT_MODE_FIFO_KHR);
+    CHECK(ant_vk_swapchain(ANT_VK_MAILBOX_ELSE_FIFO, 0, 0) &&
+          (s->mode == VK_PRESENT_MODE_MAILBOX_KHR || s->mode == VK_PRESENT_MODE_FIFO_KHR));
+    printf("mailbox-else-FIFO chose present mode %d\n", s->mode);
+    CHECK(frames(&vk, cb, fence, acq, 5) >= 4);
+    CHECK(ant_vk_swapchain(ANT_VK_LOWEST_LATENCY, 0, 0));
+    printf("lowest latency chose present mode %d\n", s->mode);
+    CHECK(frames(&vk, cb, fence, acq, 5) >= 4);
     vDestroySemaphore(vk.device, acq, NULL);
     vDestroyFence(vk.device, fence, NULL);
     vDestroyCommandPool(vk.device, pool, NULL);
