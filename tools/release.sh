@@ -4,6 +4,8 @@
 # and the tests that need no GPU pass; nothing uncommitted; VERSION says X.Y.Z; CHANGELOG.md has
 # its section. (Twice a release went out past a failed self-check.)
 #   PUBLIC=0 tools/release.sh X.Y.Z    the private copy only
+# The public push stops once and shows its diff (publish/push.py): read it, then run this again with
+# the ANT_PUSH_READ=CODE it prints.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 v=${1:?usage: tools/release.sh X.Y.Z}
@@ -15,7 +17,7 @@ grep -q "^## v$v " CHANGELOG.md || { echo "CHANGELOG.md has no v$v section" >&2;
 python3 -I publish/export.py --profile plain --dry || { echo "the self-check failed: no release" >&2; exit 1; }
 python3 -I -m unittest discover tests -q || { echo "the publish tests failed: no release" >&2; exit 1; }
 git rev-parse -q --verify "refs/tags/v$v" >/dev/null || git tag -a "v$v" -m "v$v"
-git push -q origin main "v$v"
+git push -q origin HEAD "v$v"      # (main, or a release branch of its own)
 git ls-remote origin "refs/tags/v$v^{}" | grep -q "$(git rev-parse HEAD)" || { echo "private push not confirmed" >&2; exit 1; }
 echo "private: v$v at $(git rev-parse --short HEAD)"
 [ "${PUBLIC:-1}" = 1 ] || exit 0

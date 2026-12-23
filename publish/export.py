@@ -14,23 +14,25 @@ Run from anywhere inside the repository (the private, true copy). It
      other address it is left out, with a note,
   3. rewrites each --scrub file (a text file that is public apart from a few words): the
      maintainer's first name becomes "the maintainer", and lines naming a private folder, one of
-     the maintainer's machines or the private setup go (mclr-native's suggestion),
+     the maintainer's machines or the private setup go (MCLR's suggestion),
   4. audits the staged tree (publish/audit.py with the profile); on a problem it stops here and
      DIR is untouched,
   5. puts the tree into DIR (made if missing), replacing everything there but DIR/.git, so DIR
      can be a clone of the public repository,
-  6. if DIR is a git clone, audits again with its history (unless --no-history).
+  6. if DIR is a git clone, audits again with its history (unless --no-history), and writes its pre-push
+     hook (publish/push.py): a push checks every new commit's files, message and addresses, prints the
+     full text diff, and goes through once somebody has read it.
 It commits and pushes nothing: look at `git -C DIR status` and commit there.
 --dry stops after step 4 (the check a toolkit's smoke line runs).
 
 Merged 2026-11-30 from AntiStatic's and AntStation's tools/export_public.sh, AntBox's
-tools/public/export.sh and mclr-native's tools/export_public.sh (its DESIGN.md scrub). Unlicense.
+tools/public/export.sh and MCLR's tools/export_public.sh (its DESIGN.md scrub). Unlicense.
 """
 import os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import audit, profiles
+import audit, profiles, push
 
 PUBLIC_URL = 'https://github.com/AntAir267/AntTools.git'
 PUBLIC_ANTTOOLS = re.compile(r'github\.com[:/]AntAir267/AntTools(\.git)?/?$')
@@ -173,7 +175,12 @@ def main(argv):
             with open(os.path.join(tmp, '.gitmodules'), 'w') as fh:
                 fh.write('[submodule "%s"]\n\tpath = %s\n\turl = %s\n' % (mine, mine, PUBLIC_URL))
             print('kept: %s, the public AntTools at %s' % (mine, link[:10]))
-        if audit.audit(tmp, prof):
+        public = audit.public_repos(root)
+        if public is None:
+            sys.exit('cannot list the public repositories (gh): the private-project check needs them; nothing written')
+        home = audit.main_checkout(root)
+        names = audit.project_names(os.path.dirname(home), [os.path.basename(home)], public, audit.github_owner(root))
+        if audit.audit(tmp, audit.with_projects(prof, names)):
             sys.exit('the public tree of %s is not publishable (above); nothing written' % rev)
         if o['dry']:
             print('dry run: %s is publishable' % rev); return
@@ -193,6 +200,12 @@ def main(argv):
     if o['history'] and os.path.isdir(os.path.join(out, '.git')):
         if audit.audit_history(out, prof, audit.read_allow(out)[0]):
             sys.exit('the public copy\'s history holds something private (above)')
+    if os.path.isdir(os.path.join(out, '.git')):
+        if push.install(out, o['profile'], home):
+            print('pre-push check: in place (publish/push.py)')
+        else:
+            print('note: %s has a pre-push hook of its own: publish/push.py is not in it, so run it by hand '
+                  '(push.py --check) before a push' % out)
     print('exported %s into %s; review and commit there' % (rev, out))
 
 

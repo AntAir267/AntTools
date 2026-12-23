@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.4.2 (2026-12-23)
+
+Publishing only (`publish/`): what goes public is checked at the push and on release pages too, not just
+in the export.
+
+- `push.py`: a pre-push hook that `export.py` writes into the public clone it fills. It checks every commit
+  the remote doesn't have (files, messages, tags, addresses, branch names), prints the full text diff and
+  stops; the same push goes through with the code it prints, once the diff has been read. **A script that
+  pushes stops there the first time.** `push.py --install` is for a repository with no export. Git 2.41.
+- `notes.py`: a release page's title, notes and file names, as a draft or as they are up now.
+- Audit: refuses notes about a privacy problem, in files and messages, even with no name in them.
+- Audit: refuses the folder names of the private projects beside the repository (`export.py` asks GitHub
+  which are public, and stops if it can't). A git worktree uses its main checkout's neighbours.
+- Audit: refuses words of the private workflow (its chats, farm folders and machines); fewer false hits on
+  upstream credits and CPU names.
+- New profile `xna` for XNA and other .NET games.
+- `tools/release.sh` releases from a release branch too.
+
 ## v0.4.1 (2026-11-30)
 
 - vk/: `ant_vk_swapchain`'s first argument is a present choice: `ANT_VK_LOWEST_LATENCY` (0:
@@ -78,9 +96,9 @@
   literal or the docstring, found with Python's tokenizer: the lines that define or describe the
   patterns. The old audit_public.py in AntStation's and AntiStatic's public histories now passes.
   The rest of those files is checked as usual, and secrets and key-shaped values always are
-  (Recomp Advisor's condition: never whole files).
+  (never whole files).
 - Export: `--scrub` also drops lines naming one of the maintainer's machines, the private setup or
-  its games folder, so a scrubbed file passes the audit (mclr-native's suggestion).
+  its games folder, so a scrubbed file passes the audit (MCLR's suggestion).
 
 ## v0.2.0 (2026-11-30)
 
@@ -122,7 +140,7 @@ First release: the publishing audit and export.
     shape check, symlinks skipped, submodule entries skipped in history.
   - from AntBox: secrets (GitHub and Anthropic tokens, private keys), the maintainer's Gmail,
     private files by name (farm scripts), a fail size (AntBox 8 MB).
-  - from mclr-native: the private setup's names (sandbox, launcher, Xbox base, games folder).
+  - from MCLR: the private setup's names (sandbox, launcher, Xbox base, games folder).
     AntBox may name the Xbox base it is built on.
   - home folders: example users (/home/deck, /home/user, ...) pass; case-sensitive, so imgui's
     "Home/End" passes.
@@ -131,6 +149,6 @@ First release: the publishing audit and export.
   - history checks every (file, path) in every commit by contents (AntBox's checked names only).
 - `publish/export.py`: one export merged from the three `export_public.sh` and AntBox's
   `tools/public/export.sh`: stage the commit, leave out what is private, scrub named files
-  (mclr-native's DESIGN.md), audit, then replace the public copy (keeping its `.git`), then audit
+  (MCLR's DESIGN.md), audit, then replace the public copy (keeping its `.git`), then audit
   its history. A failed audit leaves the public copy untouched. `--dry` for smoke lines.
 - Ant2DS profile (new: Ant2DS had no audit yet).

@@ -42,14 +42,32 @@ What always stays out (no `--exclude` needed): `CLAUDE.md`, `.t7-needs`, farm sc
 (`t7-*.sh`), `.gitmodules`, AntTools itself, and the profile's private files (each toolkit's
 handoff notes; AntStation's `tests/games/`; AntBox's `tools/public/`). `--scrub FILE` publishes a
 file with the maintainer's first name replaced and lines naming private folders dropped
-(mclr-native's DESIGN.md).
+(MCLR's DESIGN.md).
 
-Profiles (`publish/profiles.py`): `antistatic`, `antbox`, `antstation`, `ant2ds`, and `plain`
+Profiles (`publish/profiles.py`): `antistatic`, `antbox`, `antstation`, `ant2ds`, `xna`, and `plain`
 for a repository with no game code. A game repository uses its toolkit's profile. What each
 profile adds to the shared checks is listed at the top of that file.
 
 Reviewed data files go in `AUDIT-ALLOW` at the tree's top (`path | what it is | who approved it,
 when`); only a finding by file extension can be allowed.
+
+### Before a push
+The public clone that `export.py --out` fills gets a pre-push hook (`publish/push.py`). At each push it
+- checks every commit the remote doesn't have yet: its files, its message, tags, and the author's address
+  (something added in one commit and removed in the next is published all the same);
+- prints the full text diff and stops. Read it: patterns miss things. The same push goes through with
+  `ANT_PUSH_READ=CODE`, the code it printed, which is good for exactly those commits.
+
+A script that pushes stops there the first time and is run again with the code. For a repository pushed to
+directly, with no export: `publish/push.py --install REPO --profile NAME`. Git 2.41 or newer.
+
+A release page is published too. Check its title and notes before `gh release create` or `edit`, and what is up now:
+
+    publish/notes.py --profile NAME --project DIR --title "Game 1.0" notes.md
+    publish/notes.py --profile NAME --project DIR --published OWNER/REPO
+
+The audit refuses names, addresses and private paths. It also refuses notes about a privacy problem, in files
+and in messages, even when no name is in them: say what a script does, and keep findings in private notes.
 
 ## pad/: controllers
 
