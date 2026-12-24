@@ -71,7 +71,7 @@ HOME = re.compile(rb'/home/(?!' + EXAMPLE_USERS + rb')[a-z]')
 # case), and the games folder (case-sensitive, so tests/games/ passes)
 # (AntBox is built on the Xbox base and names it: its profile has setup_ok)
 SETUP_NAMES = {'sandbox': rb'xr\x65vive', 'xbox base': rb'tak\x65dawn', 'launcher': rb'antr\x65comp'}
-PRIVATE_GAMES = re.compile(rb'~/G\x61mes\b|(?<!/home/deck)/G\x61mes/')
+PRIVATE_GAMES = re.compile(rb'~/G\x61mes\b|(?<!/home/deck)(?<!GOG Galaxy)/G\x61mes/')
 PRIVATE_NAME = re.compile(rb'\bA\x6et\b')    # the name alone, before 's or a colon too; case-sensitive
 # the maintainer's machines, by name or by their CPU / GPU model (release notes say "an Intel CPU",
 # "an RDNA 3.5 laptop GPU"). The farm drive only in phrases: T7 alone is a MIPS register.
@@ -196,6 +196,10 @@ PRIVATE_INCIDENT = re.compile(
     rb'\bleaks?\s+(?:of\s+)?(?:(?:the|our|a)\s+)?' + _WHOSE + rb'\b|'
     rb'\b' + _WHOSE + rb'\b[^.]{0,30}\b(?:which|that)\b' + _IN(50) + rb'\b(?:carried|leaked|gave\s+away)\b|'
     rb'\bcarried\b' + _IN(60) + rb'\b' + _WHOSE + rb'\b|'
+    rb'\b(?:no\s+longer|not\s+any\s*more|now\s+without|free\s+of|stripped\s+of)\b' + _IN(60) + rb'\b(?:' + _WHOSE +
+    rb'|paths?\s+(?:from|of|on)\s+(?:the|a|my|our|this)\s+(?:\w+\s+){0,2}(?:computer|pc|machine)s?)\b|'
+    rb'\bpaths?\s+from\s+(?:the|my|our)\s+(?:\w+\s+){0,2}(?:computer|pc|machine)s?\b|'
+    rb'\b(?:clean|cleaner|cleaned)\s+(?:downloads?|zips?|appimages?)\b|'
     rb'\b\d[\d,]*\s+strings\s+of\b[^.]{0,40}\b(?:folder|path|name)|'
     rb'\bearlier\b[^.]{0,25}\bcarried\b' + _IN(40) + rb'(?:/home\b|\b(?:paths?|names?)\b)|'
     rb'\bstrings?\s+of\s+the\s+(?:home\s+(?:folder|directory|path)|user\s+name)\b|'

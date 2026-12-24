@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.3 (2026-12-24)
+
+Publishing only (`publish/`).
+
+- Audit: GOG Galaxy's default install folder on Windows passes; it was taken for a private folder.
+- Audit: a few more wordings of the notes v0.4.2 refuses.
+
 ## v0.4.2 (2026-12-23)
 
 Publishing only (`publish/`): what goes public is checked at the push and on release pages too, not just

@@ -184,6 +184,16 @@ def fake_pe(clr):
 TD6 = 'zz-made-up-42'       # (a made-up private folder)
 
 
+class GamesFolder(unittest.TestCase):
+    """the maintainer's games folder, and not the stores' own default folders"""
+    def test_folder(self):
+        g = 'G\x61mes'
+        for t in ('/mnt/x/%s/play' % g, '~/%s' % g, 'D:/GOG/%s/x' % g):
+            self.assertTrue(any('games folder' in x for x in probs('src/a.c', t)), t)
+        for t in ('"C:/Program Files (x86)/GOG Galaxy/%s/Some Game"' % g, 'C:/GOG %s/Some Game' % g, '/home/deck/%s/x' % g):
+            self.assertEqual(probs('src/a.c', t), [], t)
+
+
 class Incident(unittest.TestCase):
     """notes on a privacy problem of our own, with no name in them (made-up ones)"""
     P = 'priv' + 'acy'
@@ -203,7 +213,8 @@ class Incident(unittest.TestCase):
                   'The old zips le\x61ked your email address.', 'The sc\x61n found no private paths.',
                   'The download c\x61rried my username', 'The sc\x61n found usernames in the binaries.',
                   'The sc\x61n found no remaining build paths.',
-                  'It c\x61rried build-folder names', '1,204 str\x69ngs of the old folder', 'every earlier one c\x61rried /home/<user>/x', 'built today, NOT publi' 'shed (waits for a yes)', 'the rele\x61se still has the user name in it'):
+                  'The files no l\x6fnger hold p\x61ths from the build computer.', 'a cle\x61ner download',
+                  'The zip is now with\x6fut the user name in it', 'It c\x61rried build-folder names', '1,204 str\x69ngs of the old folder', 'every earlier one c\x61rried /home/<user>/x', 'built today, NOT publi' 'shed (waits for a yes)', 'the rele\x61se still has the user name in it'):
             self.assertTrue(self.bad(t), t)
 
     def test_passes(self):
